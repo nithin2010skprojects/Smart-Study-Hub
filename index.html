@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Mark Tracker — Student Hub</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="logged-out">
+
+  <!-- Top Bar (Corner logo appears here once logged in) -->
+  <header class="topbar">
+    <div id="cornerLogoSlot" class="corner-logo-slot"></div>
+
+    <div id="topActions" class="top-actions hidden">
+      <button id="backToHubBtn" class="btn btn-ghost hidden" type="button">← All Modules</button>
+      <a id="zipDownloadLink" href="https://github.com/YOUR_USERNAME/smart-study-hub/archive/refs/heads/main.zip" class="btn btn-outline">⬇ ZIP</a>
+      <button id="logoutBtn" class="btn btn-danger" type="button">Logout</button>
+    </div>
+  </header>
+
+  <!-- Shared Logo Element (Placed beside login card while logged out; moved to corner when logged in) -->
+  <div id="brandLogo" class="brand-logo logo-side-mode">
+    <img src="logo.png" alt="Smart Mark Tracker Logo" class="brand-logo-img" />
+    <div class="brand-caption">
+      <span class="brand-heading">Smart Mark Tracker</span>
+      <span class="brand-tagline">Track progress, plan study &amp; ace exams</span>
+    </div>
+  </div>
+
+  <!-- Login Screen (Logo sits side-by-side with the login box) -->
+  <section id="authSection" class="auth-wrap">
+    <div class="auth-layout">
+      <div id="loginLogoSlot" class="login-logo-slot"></div>
+
+      <div class="auth-box">
+        <h2>Student Sign In</h2>
+        <p class="muted">Enter your email and password to open your workspace.</p>
+        <input type="email" id="emailInput" placeholder="Student email" autocomplete="email" />
+        <input type="password" id="passwordInput" placeholder="Password (6+ characters)" autocomplete="current-password" />
+        <div class="btn-row">
+          <button id="loginBtn" class="btn btn-primary" type="button">Login</button>
+          <button id="signupBtn" class="btn btn-secondary" type="button">Register</button>
+        </div>
+        <p id="authError" class="error-msg"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main id="hubMain" class="hub-main hidden">
+
+    <!-- Large Square Launcher Grid (No top tabs; click a square tile to go inside) -->
+    <section id="squareHub" class="square-grid">
+      <button class="square-tile" data-view="view-timer" type="button">
+        <span class="tile-icon">⏳</span>
+        <span class="tile-title">Countdown &amp; Timer</span>
+        <span class="tile-desc">Exam countdown &amp; subject focus clock</span>
+      </button>
+
+      <button class="square-tile" data-view="view-chart" type="button">
+        <span class="tile-icon">📊</span>
+        <span class="tile-title">Subject Hours Pie</span>
+        <span class="tile-desc">Hours spent per subject</span>
+      </button>
+
+      <button class="square-tile" data-view="view-todo" type="button">
+        <span class="tile-icon">✅</span>
+        <span class="tile-title">10-Min To-Do</span>
+        <span class="tile-desc">Auto-clears 10 min after done</span>
+      </button>
+
+      <button class="square-tile" data-view="view-calendar" type="button">
+        <span class="tile-icon">📅</span>
+        <span class="tile-title">Work Calendar</span>
+        <span class="tile-desc">Schedule study &amp; tasks</span>
+      </button>
+
+      <button class="square-tile" data-view="view-flashcards" type="button">
+        <span class="tile-icon">🗂️</span>
+        <span class="tile-title">Flashcards</span>
+        <span class="tile-desc">Create &amp; flip study cards</span>
+      </button>
+
+      <button class="square-tile" data-view="view-files" type="button">
+        <span class="tile-icon">📁</span>
+        <span class="tile-title">Notes &amp; Files</span>
+        <span class="tile-desc">Upload &amp; save study notes</span>
+      </button>
+
+      <button class="square-tile tile-wide" data-view="view-ai" type="button">
+        <span class="tile-icon">✨</span>
+        <span class="tile-title">AI Study Planner</span>
+        <span class="tile-desc">Generate plans &amp; solve doubts with Gemini</span>
+      </button>
+    </section>
+
+    <!-- 1. Exam Countdown & Focus Timer View -->
+    <section id="view-timer" class="panel hidden">
+      <h2>⏳ Exam Countdown &amp; Study Timer</h2>
+      <div class="form-row">
+        <input type="date" id="examDateInput" />
+        <button id="saveExamBtn" class="btn btn-primary" type="button">Save Exam Date</button>
+      </div>
+      <div id="countdownDisplay" class="countdown-banner">No exam date set yet</div>
+
+      <hr class="divider" />
+
+      <div class="form-row">
+        <select id="subjectSelect">
+          <option value="Physics">Physics</option>
+          <option value="Mathematics">Mathematics</option>
+          <option value="Chemistry">Chemistry</option>
+          <option value="Computer Science">Computer Science</option>
+        </select>
+        <span id="stopwatchDisplay" class="clock-readout">00:00:00</span>
+        <button id="toggleTimerBtn" class="btn btn-primary" type="button">Start Timer</button>
+      </div>
+    </section>
+
+    <!-- 2. Subject Hours Pie Chart View -->
+    <section id="view-chart" class="panel hidden">
+      <h2>📊 Subject Hours Pie Chart</h2>
+      <p class="muted">Updates automatically when you stop a subject timer session.</p>
+      <div class="chart-box">
+        <canvas id="subjectPieChart"></canvas>
+      </div>
+    </section>
+
+    <!-- 3. Smart To-Do List (Auto-removes 10 minutes after completion) View -->
+    <section id="view-todo" class="panel hidden">
+      <h2>✅ To-Do List (Auto-Removes in 10 Minutes)</h2>
+      <div class="form-row">
+        <input type="text" id="todoInput" placeholder="Add a task or work item..." />
+        <button id="addTodoBtn" class="btn btn-primary" type="button">Add Task</button>
+      </div>
+      <ul id="todoList" class="clean-list"></ul>
+    </section>
+
+    <!-- 4. Advanced Work & Study Calendar View -->
+    <section id="view-calendar" class="panel hidden">
+      <h2>📅 Work &amp; Study Calendar</h2>
+      <div class="form-row">
+        <input type="date" id="calDate" />
+        <input type="time" id="calTime" />
+        <input type="text" id="calTitle" placeholder="Work or study topic..." />
+        <button id="addCalBtn" class="btn btn-primary" type="button">Add to Calendar</button>
+      </div>
+      <ul id="calendarList" class="clean-list"></ul>
+    </section>
+
+    <!-- 5. Flashcards View -->
+    <section id="view-flashcards" class="panel hidden">
+      <h2>🗂️ Flashcards</h2>
+      <div class="form-row">
+        <input type="text" id="fcFront" placeholder="Front (Question / Term)" />
+        <input type="text" id="fcBack" placeholder="Back (Answer / Definition)" />
+        <button id="addFcBtn" class="btn btn-primary" type="button">Create Card</button>
+      </div>
+      <div id="flashcardDeck" class="card-deck"></div>
+    </section>
+
+    <!-- 6. Notes & Files Vault View -->
+    <section id="view-files" class="panel hidden">
+      <h2>📁 Notes &amp; Files</h2>
+      <p class="muted">Select a text/code/note file (`.txt`, `.md`, `.csv`, `.json`, `.log`) to save in Firestore.</p>
+      <div class="form-row">
+        <input type="file" id="fileInput" accept=".txt,.md,.csv,.json,.log" />
+        <button id="uploadFileBtn" class="btn btn-primary" type="button">Save File</button>
+      </div>
+      <ul id="fileList" class="clean-list"></ul>
+    </section>
+
+    <!-- 7. Gemini AI Study Planner View -->
+    <section id="view-ai" class="panel hidden">
+      <h2>✨ Gemini AI Study Planner</h2>
+      <div class="form-row">
+        <input type="text" id="aiPromptInput" placeholder="Ask for a study plan or explain a topic..." />
+        <button id="askAiBtn" class="btn btn-primary" type="button">Generate</button>
+      </div>
+      <div id="aiResponseBox" class="ai-box">Your AI study plan or answer will appear here.</div>
+    </section>
+
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
