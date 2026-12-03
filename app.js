@@ -260,49 +260,141 @@ function initRealtimeSync(uid) {
     }
   );
 
-  // NOTES AND FILES
-  onSnapshot(
-    query(
-      collection(db, "users", uid, "files"),
-      orderBy("createdAt", "desc")
-    ),
-    snap => {
-      const fileList = document.getElementById("fileList");
-      fileList.innerHTML = "";
+ let allNotesAndFiles = [];
+let selectedSubjectFilter = "ALL";
 
-      snap.forEach(d => {
-        const f = d.data();
+function readFileAsDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 
-        const li = document.createElement("li");
-        const titleSpan = document.createElement("span");
+function readFileAsText(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsText(file);
+  });
+}
 
-        titleSpan.textContent = f.name;
+function updateSubjectFilterOptions(items) {
+  const filterEl = document.getElementById("noteSubjectFilter");
+  if (!filterEl) return;
 
-        const dlBtn = document.createElement("button");
-        dlBtn.className = "btn btn-secondary";
-        dlBtn.textContent = "Download";
+  const subjects = [...new Set(
+    items.map(item => (item.subject || "General").trim()).filter(Boolean)
+  )].sort((a, b) => a.localeCompare(b));
 
-        dlBtn.onclick = () => {
-          const blob = new Blob(
-            [f.content],
-            { type: "text/plain;charset=utf-8" }
-          );
+  const currentVal = selectedSubjectFilter;
+  filterEl.innerHTML = `<option value="ALL">All Subjects</option>` +
+    subjects.map(sub => `<option value="${sub.replace(/"/g, "&quot;")}">${sub}</option>`).join("");
 
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
+  filterEl.value = subjects.includes(currentVal) ? currentVal : "ALL";
+  selectedSubjectFilter = filterEl.value;
+}
 
-          a.href = url;
-          a.download = f.name;
-          a.click();
+function renderNotesAndFilesList() {
+  const fileList = document.getElementById("fileList");
+  if (!fileList) return;
 
-          URL.revokeObjectURL(url);
-        };
+  fileList.innerHTML = "";
 
-        li.append(titleSpan, dlBtn);
-        fileList.appendChild(li);
-      });
+  const filtered = selectedSubjectFilter === "ALL"
+    ? allNotesAndFiles
+    : allNotesAndFiles.filter(item => (item.subject || "General") === selectedSubjectFilter);
+
+  if (!filtered.length) {
+    const emptyLi = document.createElement("li");
+    emptyLi.textContent = "No subject notes or files saved yet.";
+    fileList.appendChild(emptyLi);
+    return;
+  }
+
+  filtered.forEach(item => {
+    const f = item.data;
+    const li = document.createElement("li");
+    li.style.flexDirection = "column";
+    li.style.alignItems = "stretch";
+    li.style.gap = "8px";
+
+    const topRow = document.createElement("div");
+    topRow.style.display = "flex";
+    topRow.style.justifyContent = "space-between";
+    topRow.style.alignItems = "center";
+    topRow.style.gap = "10px";
+    topRow.style.flexWrap = "wrap";
+
+    const subjBadge = document.createElement("strong");
+    subjBadge.textContent = `Subject: ${f.subject || "General"}`;
+    subjBadge.style.color = "#c4b5fd";
+
+    const titleSpan = document.createElement("span");
+    titleSpan.textContent = f.title || f.fileName || "Study Note";
+    titleSpan.style.fontWeight = "600";
+
+    const leftGroup = document.createElement("div");
+    leftGroup.style.display = "flex";
+    leftGroup.style.alignItems = "center";
+    leftGroup.style.gap = "10px";
+    leftGroup.style.flexWrap = "wrap";
+    leftGroup.append(subjBadge, titleSpan);
+
+    const actionsGroup = document.createElement("div");
+    actionsGroup.style.display = "flex";
+    actionsGroup.style.gap = "8px";
+
+    if (f.fileContent || f.fileDataUrl) {
+      const dlBtn = document.createElement("button");
+      dlBtn.type = "button";
+      dlBtn.className = "btn btn-secondary";
+      dlBtn.textContent = f.fileName ? `Download (${f.fileName})` : "Download File";
+      dlBtn.onclick = () => {
+        const href = f.fileDataUrl || URL.createObjectURL(
+          new Blob([f.fileContent], { type: "text/plain;charset=utf-8" })
+        );
+        const a = document.createElement("a");
+        a.href = href;
+        a.download = f.fileName || `${f.subject || "note"}.txt`;
+        a.click();
+        if (!f.fileDataUrl) setTimeout(() => URL.revokeObjectURL(href), 1000);
+      };
+      actionsGroup.appendChild(dlBtn);
     }
-  );
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn btn-danger";
+    delBtn.textContent = "Delete";
+    delBtn.onclick = () => deleteDoc(item.ref);
+    actionsGroup.appendChild(delBtn);
+
+    topRow.append(leftGroup, actionsGroup);
+    li.appendChild(topRow);
+
+    if (f.noteText) {
+      const noteP = document.createElement("p");
+      noteP.textContent = f.noteText;
+      noteP.style.margin = "0";
+      noteP.style.whiteSpace = "pre-wrap";
+      li.appendChild(noteP);
+    }
+
+    if (f.imageDataUrl) {
+      const img = document.createElement("img");
+      img.src = f.imageDataUrl;
+      img.alt = f.title || f.subject || "Note image";
+      img.style.maxWidth = "260px";
+      img.style.borderRadius = "10px";
+      img.style.border = "1px solid var(--border)";
+      li.appendChild(img);
+    }
+
+    fileList.appendChild(li);
+  });
 }
 
 // ADD TO-DO
