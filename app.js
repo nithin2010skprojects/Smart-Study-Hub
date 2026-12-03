@@ -1,10 +1,13 @@
-import { auth, db } from "./firebase-config.js";
+
+import { auth, db } from "./firebase.config.js";
+
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   signOut
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+
 import {
   collection,
   doc,
@@ -18,14 +21,15 @@ import {
   increment
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-// Replace with your Cloudflare Worker URL once deployed
-const WORKER_URL = "https://gemini-study-proxy.kalpana1983selvakumar.workers.dev/";
+// Replace with your own deployed AI Worker URL if necessary.
+const WORKER_URL =
+  "https://gemini-study-proxy.kalpana1983selvakumar.workers.dev/";
 
 let currentUser = null;
 let pieChart = null;
 let countdownInterval = null;
 
-// --- DOM References ---
+// DOM references
 const brandLogo = document.getElementById("brandLogo");
 const loginLogoSlot = document.getElementById("loginLogoSlot");
 const cornerLogoSlot = document.getElementById("cornerLogoSlot");
@@ -36,7 +40,7 @@ const squareHub = document.getElementById("squareHub");
 const backToHubBtn = document.getElementById("backToHubBtn");
 const allPanels = document.querySelectorAll(".panel");
 
-// --- 1. Logo Placement & Auth State ---
+// Logo placement
 function placeLogoForState(isLoggedIn) {
   if (!brandLogo || !loginLogoSlot || !cornerLogoSlot) return;
 
@@ -51,13 +55,15 @@ function placeLogoForState(isLoggedIn) {
   }
 }
 
-// Place logo beside login card on initial page load
 placeLogoForState(false);
 
+// Login
 document.getElementById("loginBtn").onclick = async () => {
   const email = document.getElementById("emailInput").value.trim();
   const pass = document.getElementById("passwordInput").value;
+
   document.getElementById("authError").textContent = "";
+
   try {
     await signInWithEmailAndPassword(auth, email, pass);
   } catch (err) {
@@ -65,10 +71,13 @@ document.getElementById("loginBtn").onclick = async () => {
   }
 };
 
+// Registration
 document.getElementById("signupBtn").onclick = async () => {
   const email = document.getElementById("emailInput").value.trim();
   const pass = document.getElementById("passwordInput").value;
+
   document.getElementById("authError").textContent = "";
+
   try {
     await createUserWithEmailAndPassword(auth, email, pass);
   } catch (err) {
@@ -76,13 +85,16 @@ document.getElementById("signupBtn").onclick = async () => {
   }
 };
 
+// Logout
 document.getElementById("logoutBtn").onclick = () => signOut(auth);
 
+// Authentication state
 onAuthStateChanged(auth, (user) => {
   currentUser = user;
   const loggedIn = Boolean(user);
 
   placeLogoForState(loggedIn);
+
   authSection.classList.toggle("hidden", loggedIn);
   hubMain.classList.toggle("hidden", !loggedIn);
   topActions.classList.toggle("hidden", !loggedIn);
@@ -93,52 +105,69 @@ onAuthStateChanged(auth, (user) => {
   }
 });
 
-// --- 2. Large Square Tile Navigation ---
+// Module navigation
 function showSquareHub() {
-  allPanels.forEach((p) => p.classList.add("hidden"));
+  allPanels.forEach(p => p.classList.add("hidden"));
   squareHub.classList.remove("hidden");
   backToHubBtn.classList.add("hidden");
 }
 
 function openModuleView(viewId) {
   squareHub.classList.add("hidden");
-  allPanels.forEach((p) => p.classList.add("hidden"));
+
+  allPanels.forEach(p => p.classList.add("hidden"));
+
   const target = document.getElementById(viewId);
+
   if (target) target.classList.remove("hidden");
+
   backToHubBtn.classList.remove("hidden");
 }
 
-document.querySelectorAll(".square-tile").forEach((tile) => {
+document.querySelectorAll(".square-tile").forEach(tile => {
   tile.onclick = () => openModuleView(tile.dataset.view);
 });
 
 backToHubBtn.onclick = showSquareHub;
 
-// --- 3. Real-Time Firestore Sync ---
+// Firestore real-time synchronization
 function initRealtimeSync(uid) {
-  // A. To-Do List (Auto-deletes 10 minutes = 600,000 ms after completion)
+
+  // TO-DO LIST
   const todoRef = collection(db, "users", uid, "todos");
-  onSnapshot(query(todoRef, orderBy("createdAt", "desc")), (snap) => {
+
+  onSnapshot(query(todoRef, orderBy("createdAt", "desc")), snap => {
     const list = document.getElementById("todoList");
     list.innerHTML = "";
+
     const now = Date.now();
 
-    snap.forEach((docSnap) => {
+    snap.forEach(docSnap => {
       const task = docSnap.data();
-      if (task.completed && task.completedAt && now - task.completedAt >= 600000) {
+
+      if (
+        task.completed &&
+        task.completedAt &&
+        now - task.completedAt >= 600000
+      ) {
         deleteDoc(docSnap.ref);
         return;
       }
 
       const li = document.createElement("li");
       const span = document.createElement("span");
+
       span.textContent = task.text;
-      if (task.completed) span.classList.add("completed-task");
+
+      if (task.completed) {
+        span.classList.add("completed-task");
+      }
 
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.style.width = "18px";
       checkbox.checked = Boolean(task.completed);
+
       checkbox.onchange = () => {
         updateDoc(docSnap.ref, {
           completed: checkbox.checked,
@@ -151,132 +180,196 @@ function initRealtimeSync(uid) {
     });
   });
 
-  // B. Subject Hours Pie Chart
-  onSnapshot(doc(db, "users", uid, "meta", "subjectHours"), (docSnap) => {
+  // SUBJECT HOURS PIE CHART
+  onSnapshot(doc(db, "users", uid, "meta", "subjectHours"), docSnap => {
     const data = docSnap.exists()
       ? docSnap.data()
-      : { Physics: 1, Mathematics: 1, Chemistry: 1, "Computer Science": 1 };
+      : {
+          Physics: 1,
+          Mathematics: 1,
+          Chemistry: 1,
+          "Computer Science": 1
+        };
+
     renderPieChart(data);
   });
 
-  // C. Exam Countdown
-  onSnapshot(doc(db, "users", uid, "meta", "exam"), (docSnap) => {
+  // EXAM COUNTDOWN
+  onSnapshot(doc(db, "users", uid, "meta", "exam"), docSnap => {
     if (docSnap.exists() && docSnap.data().targetDate) {
       startCountdown(docSnap.data().targetDate);
     }
   });
 
-  // D. Work & Study Calendar
-  onSnapshot(query(collection(db, "users", uid, "calendar"), orderBy("date")), (snap) => {
-    const calList = document.getElementById("calendarList");
-    calList.innerHTML = "";
-    snap.forEach((d) => {
-      const ev = d.data();
-      const li = document.createElement("li");
-      li.innerHTML = `<span><strong>${ev.date} ${ev.time}</strong> — ${ev.title}</span>`;
-      const delBtn = document.createElement("button");
-      delBtn.className = "btn btn-danger";
-      delBtn.textContent = "Delete";
-      delBtn.onclick = () => deleteDoc(d.ref);
-      li.appendChild(delBtn);
-      calList.appendChild(li);
-    });
-  });
+  // CALENDAR
+  onSnapshot(
+    query(
+      collection(db, "users", uid, "calendar"),
+      orderBy("date")
+    ),
+    snap => {
+      const calList = document.getElementById("calendarList");
+      calList.innerHTML = "";
 
-  // E. Flashcards
-  onSnapshot(collection(db, "users", uid, "flashcards"), (snap) => {
-    const deck = document.getElementById("flashcardDeck");
-    deck.innerHTML = "";
-    snap.forEach((d) => {
-      const card = d.data();
-      const div = document.createElement("div");
-      div.className = "flashcard";
-      let flipped = false;
-      div.textContent = card.front;
-      div.onclick = () => {
-        flipped = !flipped;
-        div.textContent = flipped ? card.back : card.front;
-        div.style.background = flipped ? "#065f46" : "#2e1065";
-      };
-      deck.appendChild(div);
-    });
-  });
+      snap.forEach(d => {
+        const ev = d.data();
 
-  // F. Notes & Files Vault
-  onSnapshot(query(collection(db, "users", uid, "files"), orderBy("createdAt", "desc")), (snap) => {
-    const fileList = document.getElementById("fileList");
-    fileList.innerHTML = "";
-    snap.forEach((d) => {
-      const f = d.data();
-      const li = document.createElement("li");
-      const titleSpan = document.createElement("span");
-      titleSpan.textContent = f.name;
+        const li = document.createElement("li");
+        const span = document.createElement("span");
 
-      const dlBtn = document.createElement("button");
-      dlBtn.className = "btn btn-secondary";
-      dlBtn.textContent = "Download";
-      dlBtn.onclick = () => {
-        const blob = new Blob([f.content], { type: "text/plain;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = f.name;
-        a.click();
-        URL.revokeObjectURL(url);
-      };
+        span.textContent =
+          `${ev.date} ${ev.time} — ${ev.title}`;
 
-      li.append(titleSpan, dlBtn);
-      fileList.appendChild(li);
-    });
-  });
+        const delBtn = document.createElement("button");
+        delBtn.className = "btn btn-danger";
+        delBtn.textContent = "Delete";
+        delBtn.onclick = () => deleteDoc(d.ref);
+
+        li.append(span, delBtn);
+        calList.appendChild(li);
+      });
+    }
+  );
+
+  // FLASHCARDS
+  onSnapshot(
+    collection(db, "users", uid, "flashcards"),
+    snap => {
+      const deck = document.getElementById("flashcardDeck");
+      deck.innerHTML = "";
+
+      snap.forEach(d => {
+        const card = d.data();
+
+        const div = document.createElement("div");
+        div.className = "flashcard";
+
+        let flipped = false;
+        div.textContent = card.front;
+
+        div.onclick = () => {
+          flipped = !flipped;
+          div.textContent = flipped ? card.back : card.front;
+
+          div.style.background =
+            flipped ? "#065f46" : "#2e1065";
+        };
+
+        deck.appendChild(div);
+      });
+    }
+  );
+
+  // NOTES AND FILES
+  onSnapshot(
+    query(
+      collection(db, "users", uid, "files"),
+      orderBy("createdAt", "desc")
+    ),
+    snap => {
+      const fileList = document.getElementById("fileList");
+      fileList.innerHTML = "";
+
+      snap.forEach(d => {
+        const f = d.data();
+
+        const li = document.createElement("li");
+        const titleSpan = document.createElement("span");
+
+        titleSpan.textContent = f.name;
+
+        const dlBtn = document.createElement("button");
+        dlBtn.className = "btn btn-secondary";
+        dlBtn.textContent = "Download";
+
+        dlBtn.onclick = () => {
+          const blob = new Blob(
+            [f.content],
+            { type: "text/plain;charset=utf-8" }
+          );
+
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+
+          a.href = url;
+          a.download = f.name;
+          a.click();
+
+          URL.revokeObjectURL(url);
+        };
+
+        li.append(titleSpan, dlBtn);
+        fileList.appendChild(li);
+      });
+    }
+  );
 }
 
-// --- 4. Feature Actions ---
-// Add To-Do
+// ADD TO-DO
 document.getElementById("addTodoBtn").onclick = async () => {
   const input = document.getElementById("todoInput");
+
   if (!input.value.trim() || !currentUser) return;
-  await addDoc(collection(db, "users", currentUser.uid, "todos"), {
-    text: input.value.trim(),
-    completed: false,
-    completedAt: null,
-    createdAt: Date.now()
-  });
+
+  await addDoc(
+    collection(db, "users", currentUser.uid, "todos"),
+    {
+      text: input.value.trim(),
+      completed: false,
+      completedAt: null,
+      createdAt: Date.now()
+    }
+  );
+
   input.value = "";
 };
 
-// Save Exam Countdown
+// SAVE EXAM DATE
 document.getElementById("saveExamBtn").onclick = async () => {
-  const dateVal = document.getElementById("examDateInput").value;
+  const dateVal =
+    document.getElementById("examDateInput").value;
+
   if (!dateVal || !currentUser) return;
-  await setDoc(doc(db, "users", currentUser.uid, "meta", "exam"), {
-    targetDate: dateVal
-  });
+
+  await setDoc(
+    doc(db, "users", currentUser.uid, "meta", "exam"),
+    { targetDate: dateVal }
+  );
 };
 
+// COUNTDOWN
 function startCountdown(dateStr) {
   clearInterval(countdownInterval);
-  const display = document.getElementById("countdownDisplay");
-  const target = new Date(`${dateStr}T00:00:00`).getTime();
+
+  const display =
+    document.getElementById("countdownDisplay");
+
+  const target =
+    new Date(`${dateStr}T00:00:00`).getTime();
 
   const tick = () => {
     const diff = target - Date.now();
+
     if (diff <= 0) {
       display.textContent = "Exam Day has arrived!";
       clearInterval(countdownInterval);
       return;
     }
-    const d = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const h = Math.floor((diff / (1000 * 60 * 60)) % 24);
-    const m = Math.floor((diff / (1000 * 60)) % 60);
+
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff / 3600000) % 24);
+    const m = Math.floor((diff / 60000) % 60);
     const s = Math.floor((diff / 1000) % 60);
-    display.textContent = `${d}d ${h}h ${m}m ${s}s remaining`;
+
+    display.textContent =
+      `${d}d ${h}h ${m}m ${s}s remaining`;
   };
+
   tick();
   countdownInterval = setInterval(tick, 1000);
 }
 
-// Focus Timer + Pie Chart Hours Update
+// STUDY TIMER
 let timerRunning = false;
 let elapsedSeconds = 0;
 let timerInterval = null;
@@ -288,109 +381,160 @@ document.getElementById("toggleTimerBtn").onclick = async () => {
   if (!timerRunning) {
     timerRunning = true;
     btn.textContent = "Stop & Log Hours";
+
     timerInterval = setInterval(() => {
       elapsedSeconds++;
-      clock.textContent = new Date(elapsedSeconds * 1000).toISOString().slice(11, 19);
+
+      clock.textContent =
+        new Date(elapsedSeconds * 1000)
+          .toISOString()
+          .slice(11, 19);
     }, 1000);
+
   } else {
     timerRunning = false;
     clearInterval(timerInterval);
+
     btn.textContent = "Start Timer";
 
-    const hours = Math.max(0.01, +(elapsedSeconds / 3600).toFixed(3));
-    const subj = document.getElementById("subjectSelect").value;
+    const hours = Math.max(
+      0.01,
+      +(elapsedSeconds / 3600).toFixed(3)
+    );
+
+    const subj =
+      document.getElementById("subjectSelect").value;
+
     await setDoc(
       doc(db, "users", currentUser.uid, "meta", "subjectHours"),
       { [subj]: increment(hours) },
       { merge: true }
     );
+
     elapsedSeconds = 0;
     clock.textContent = "00:00:00";
   }
 };
 
+// RENDER PIE CHART
 function renderPieChart(data) {
   const ctx = document.getElementById("subjectPieChart");
+
   if (!ctx) return;
+
   if (pieChart) pieChart.destroy();
+
   pieChart = new Chart(ctx, {
     type: "pie",
     data: {
       labels: Object.keys(data),
-      datasets: [
-        {
-          data: Object.values(data),
-          backgroundColor: ["#7c3aed", "#10b981", "#f59e0b", "#ec4899"]
-        }
-      ]
+      datasets: [{
+        data: Object.values(data),
+        backgroundColor: [
+          "#7c3aed",
+          "#10b981",
+          "#f59e0b",
+          "#ec4899"
+        ]
+      }]
     }
   });
 }
 
-// Calendar
+// ADD CALENDAR EVENT
 document.getElementById("addCalBtn").onclick = async () => {
   const date = document.getElementById("calDate").value;
-  const time = document.getElementById("calTime").value || "All Day";
-  const title = document.getElementById("calTitle").value.trim();
+  const time =
+    document.getElementById("calTime").value || "All Day";
+
+  const title =
+    document.getElementById("calTitle").value.trim();
+
   if (!date || !title || !currentUser) return;
 
-  await addDoc(collection(db, "users", currentUser.uid, "calendar"), {
-    date,
-    time,
-    title
-  });
+  await addDoc(
+    collection(db, "users", currentUser.uid, "calendar"),
+    { date, time, title }
+  );
+
   document.getElementById("calTitle").value = "";
 };
 
-// Flashcards
+// ADD FLASHCARD
 document.getElementById("addFcBtn").onclick = async () => {
-  const front = document.getElementById("fcFront").value.trim();
-  const back = document.getElementById("fcBack").value.trim();
+  const front =
+    document.getElementById("fcFront").value.trim();
+
+  const back =
+    document.getElementById("fcBack").value.trim();
+
   if (!front || !back || !currentUser) return;
 
-  await addDoc(collection(db, "users", currentUser.uid, "flashcards"), {
-    front,
-    back
-  });
+  await addDoc(
+    collection(db, "users", currentUser.uid, "flashcards"),
+    { front, back }
+  );
+
   document.getElementById("fcFront").value = "";
   document.getElementById("fcBack").value = "";
 };
 
-// Notes & Text File Vault
+// SAVE NOTES FILE
 document.getElementById("uploadFileBtn").onclick = () => {
   const fileInput = document.getElementById("fileInput");
   const file = fileInput.files[0];
+
   if (!file || !currentUser) return;
 
   const reader = new FileReader();
-  reader.onload = async (e) => {
-    await addDoc(collection(db, "users", currentUser.uid, "files"), {
-      name: file.name,
-      content: e.target.result,
-      createdAt: Date.now()
-    });
+
+  reader.onload = async e => {
+    await addDoc(
+      collection(db, "users", currentUser.uid, "files"),
+      {
+        name: file.name,
+        content: e.target.result,
+        createdAt: Date.now()
+      }
+    );
+
     fileInput.value = "";
   };
+
   reader.readAsText(file);
 };
 
-// Gemini Study Planner
+// GEMINI AI STUDY PLANNER
 document.getElementById("askAiBtn").onclick = async () => {
-  const promptInput = document.getElementById("aiPromptInput");
-  const outBox = document.getElementById("aiResponseBox");
+  const promptInput =
+    document.getElementById("aiPromptInput");
+
+  const outBox =
+    document.getElementById("aiResponseBox");
+
   if (!promptInput.value.trim()) return;
 
   outBox.textContent = "Thinking...";
+
   try {
     const res = await fetch(WORKER_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: promptInput.value.trim() })
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        prompt: promptInput.value.trim()
+      })
     });
+
     const data = await res.json();
+
     outBox.textContent =
-      data?.candidates?.[0]?.content?.parts?.[0]?.text || "No response returned.";
+      data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+      "No response returned.";
+
   } catch (err) {
-    outBox.textContent = "Could not connect to AI Worker: " + err.message;
+    outBox.textContent =
+      "Could not connect to AI Worker: " + err.message;
   }
 };
